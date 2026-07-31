@@ -1,0 +1,5 @@
+seatbelt[huggingface]>=0.1.0
+huggingface_hub>=0.24.0
+torch
+transformers
+accelerate

@@ -1,0 +1,8 @@
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+audit.json
+audit.md
+.env
+.DS_Store

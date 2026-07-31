@@ -1,0 +1,45 @@
+name: Seatbelt trusted runner
+
+# Submit-only: website POSTs repository_dispatch when a model is queued.
+# No cron / idle polling — avoids burning Actions minutes when nothing is queued.
+on:
+  repository_dispatch:
+    types: [seatbelt_audit_queued]
+
+concurrency:
+  group: seatbelt-runner
+  cancel-in-progress: false
+
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+          cache-dependency-path: runners/requirements.txt
+
+      - name: Install Seatbelt
+        run: |
+          python -m pip install --upgrade pip
+          # CPU wheels keep the GitHub-hosted runner install smaller/faster.
+          pip install torch --index-url https://download.pytorch.org/whl/cpu
+          pip install -r runners/requirements.txt
+
+      - name: Run trusted audit
+        env:
+          ORAI_API_BASE: ${{ secrets.ORAI_API_BASE }}
+          RUNNER_SECRET: ${{ secrets.RUNNER_SECRET }}
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
+          RUNNER_ID: github-actions
+          # Free-tier / small public models: load weights on the Action CPU.
+          SEATBELT_BACKEND: local
+          PROBE_BUDGET: "15"
+          AUDIT_ID: ${{ github.event.client_payload.audit_id || '' }}
+        run: python runners/run_audit.py
